@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="author" content="INMU_KING_2026">
+<title>心臟超音波探頭模擬器</title>
+<script>try{var t=localStorage.getItem('echosim.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<style>
+:root{color-scheme:light;--bg:#f3f4f2;--panel:#fbfbfa;--line:#d5d8d6;--ink:#1c2124;--dim:#5d676c;--acc:#0f8f84;--acc-bg:#dff3f0;--warn:#a2650a;--btn:#ffffff;--stage:#e9ecea;--hud:#ffffffd9;--gold:#d9a514;--back:#0006}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#12151a;--panel:#1a1e25;--line:#2c323c;--ink:#e6e9ee;--dim:#98a1ae;--acc:#2fd4c4;--acc-bg:#16302f;--warn:#f0b35a;--btn:#232831;--stage:#12151a;--hud:#12151acc;--gold:#f2c94c;--back:#000a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#12151a;--panel:#1a1e25;--line:#2c323c;--ink:#e6e9ee;--dim:#98a1ae;--acc:#2fd4c4;--acc-bg:#16302f;--warn:#f0b35a;--btn:#232831;--stage:#12151a;--hud:#12151acc;--gold:#f2c94c;--back:#000a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+button{font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--dim)}button.on{border-color:var(--acc);color:var(--acc);background:var(--acc-bg)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+kbd{font:11px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--dim);background:var(--bg)}
+h2{font-size:12px;color:var(--dim);font-weight:600;margin:12px 0 6px;letter-spacing:.04em}h2:first-child{margin-top:0}
+.note{font-size:12px;color:var(--dim);margin:6px 0}
+.col{display:flex;flex-direction:column;gap:6px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label.ck{display:flex;align-items:center;gap:8px;padding:2px 0;cursor:pointer}
+input[type=range]{width:100%;accent-color:var(--acc)}input[type=checkbox]{accent-color:var(--acc)}
+.flash{animation:flash .6s 2}canvas.flash{animation:flashc .6s 2}@keyframes flashc{0%,100%{outline:3px solid transparent;outline-offset:-3px}50%{outline:3px solid var(--gold);outline-offset:-3px}}@keyframes flash{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 3px var(--gold)}}
+
+/* 頁首 */
+#top{flex:none;height:44px;display:flex;align-items:center;gap:8px;padding:0 max(12px,env(safe-area-inset-right,0px)) 0 max(12px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--panel);white-space:nowrap;overflow-x:auto;scrollbar-width:none}
+#top::-webkit-scrollbar{display:none}
+#top h1{font-size:15px;margin:0;font-weight:600}
+#top .tag{font-size:12px;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:0 6px}
+#top .sp{flex:1}#top .by{font-size:12px;color:var(--dim)}
+#tabs{display:flex;gap:4px;margin-left:6px}#tabs button{padding:4px 12px}
+#top .ic{min-width:32px;padding:4px 8px;text-align:center}
+
+/* 三欄 */
+#main{flex:1;min-height:0;display:grid;grid-template-columns:var(--lw,236px) minmax(0,1fr) var(--rw,500px)}
+aside.pane{position:relative;background:var(--panel);min-width:0;min-height:0}
+#left{border-right:1px solid var(--line)}#right{border-left:1px solid var(--line)}
+.pbody{height:100%;overflow:auto;padding:12px}
+#right>.pbody{padding:0;display:flex;flex-direction:column;overflow:hidden}
+.pfold{position:absolute;top:6px;width:24px;height:26px;padding:0;z-index:3;line-height:1;font-size:15px}
+#left .pfold{right:6px}#right .pfold{left:6px}
+.pstrip{display:none;width:30px;height:100%;border:0;border-radius:0;background:var(--panel);writing-mode:vertical-rl;letter-spacing:.25em;color:var(--dim);padding:44px 0 0;font-size:12px}
+@media (min-width:861px){
+  #main.fl{--lw:30px}#main.fr{--rw:30px}
+  #main.fl #left .pbody,#main.fr #right .pbody{display:none}
+  #main.fl #left .pstrip,#main.fr #right .pstrip{display:block}
+  #main.fl #left .pfold{right:3px}#main.fr #right .pfold{left:3px}
+}
+#info{font-size:11.5px;color:var(--ink);margin:8px 0 0;line-height:1.5}
+.vg{font-size:11px;color:var(--dim);margin:8px 0 4px}.vg:first-child{margin-top:0}
+.vgrid{display:grid;grid-template-columns:1fr 1fr;gap:5px}.vgrid button{padding:5px 4px;font-size:12px;line-height:1.25;min-height:32px}
+.vlater{margin:8px 0 0;font-size:11.5px;color:var(--dim)}.vlater summary{cursor:pointer}.vlater ul{margin:4px 0 0;padding-left:18px;line-height:1.5}
+#vcard{margin:10px 0 0;padding:8px 9px;border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.5}
+#vcard p{margin:4px 0}.vh b{font-size:13px}.vab{color:var(--dim);font-size:11px}.vt{display:block;color:var(--dim);font-size:11px}.vdim{color:var(--dim);margin:0}
+.vback{width:100%;margin:6px 0 2px;font-size:12px}
+.vsee{list-style:none;margin:2px 0 0;padding:0}.vsee li{padding:1px 0}.vsee li.no{color:var(--dim)}.vsee li.nk{color:var(--dim)}.vsee small{margin-left:6px;font-size:10.5px}
+#vis{gap:1px}
+
+/* 3D 舞台 */
+#stage{position:relative;min-width:0;min-height:0;background:var(--stage);overflow:hidden}
+#c3d{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#stbar{position:absolute;left:10px;top:8px;display:flex;gap:6px;z-index:2}
+#rst{position:absolute;right:10px;top:8px;display:flex;z-index:2}
+#rst button{padding:4px 9px}#brst{border-radius:6px 0 0 6px;font-size:16px;line-height:1.2}#brm{border-radius:0 6px 6px 0;border-left:0}
+#rst.solo #brst{border-radius:6px}
+#poprst{position:fixed;inset:auto;margin:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:10px;width:230px;box-shadow:0 6px 24px #0004}
+#poprst p{margin:6px 0 0;font-size:12px;color:var(--dim)}#poprst button{width:100%}
+#hud{position:absolute;left:10px;bottom:10px;font-size:12px;color:var(--dim);background:var(--hud);padding:4px 8px;border-radius:6px;pointer-events:none}
+#hud b{color:var(--acc);font-weight:600}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:var(--stage);color:var(--dim);z-index:5;text-align:center}
+#toast{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;box-shadow:0 6px 24px #0004;font-size:13px;max-width:calc(100% - 24px)}
+#toast button{padding:2px 10px;color:var(--acc);border-color:var(--acc)}
+
+/* 右欄 */
+#usbox{position:relative;background:#000;aspect-ratio:1.316;width:100%;flex:none}
+#cus,#cov{position:absolute;inset:0;width:100%;height:100%;display:block}
+#bnames{position:absolute;left:38px;top:6px;z-index:2;font-size:12px;padding:3px 8px;background:#1b1f26;color:#c9d0da;border-color:#3a414c}
+#bnames.on{color:#2fd4c4;border-color:#2fd4c4;background:#16302f}#bnames kbd{background:transparent;border-color:currentColor;color:inherit}
+#bmm{position:absolute;left:108px;top:6px;z-index:2;font-size:12px;padding:3px 8px;background:#1b1f26;color:#c9d0da;border-color:#3a414c}
+#bmm.on{color:#f0c040;border-color:#f0c040;background:#33290f}#bmm kbd{background:transparent;border-color:currentColor;color:inherit}
+#bdop{position:absolute;left:198px;top:6px;z-index:2;display:flex;gap:4px}#bdop button{font-size:12px;padding:3px 7px;background:#1b1f26;color:#c9d0da;border-color:#3a414c}
+#bdop button.on{color:#7fe08f;border-color:#7fe08f;background:#12301a}#bdop kbd{background:transparent;border-color:currentColor;color:inherit}
+#main.dpon #usbox{cursor:crosshair;touch-action:none}
+#dpbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:5px}#dpbar button{font-size:12px;padding:3px 7px}#dpbar button.on{color:var(--acc);border-color:var(--acc);background:var(--acc-bg)}#dpbar .sep{flex:0 0 6px}
+#dpout{margin-top:5px;font-size:12px;line-height:1.5}#dpv .mh,#dpv .nt{color:var(--dim)}#dpv .mh b{color:var(--ink)}
+#dpv .mv2{display:flex;flex-wrap:wrap;gap:0 10px}#dpv .mv2 b{font-variant-numeric:tabular-nums}#dpv .ob{color:var(--warn)}
+#dphow summary{cursor:pointer;color:var(--dim)}#dphowb{color:var(--dim);margin-top:2px}#dphowb p{margin:3px 0}#dphowb .set{color:var(--warn)}
+#main.mmon #usbox{aspect-ratio:auto;height:min(380px,33vh);cursor:crosshair;touch-action:none}
+#main.mmon #ecg{display:none}#main.mmon #beat{flex:0 1 auto;min-height:0;overflow:auto}#main.mmon #ctl{min-height:56px}
+#mmbar{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:5px}#mmbar button{font-size:12px;padding:3px 7px}
+#mmbar label{display:flex;align-items:center;gap:6px;flex:1 1 150px;min-width:0;font-size:12px;color:var(--dim);white-space:nowrap}#mmbar input{flex:1;min-width:60px}
+#omang{min-width:34px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+#mm{width:100%;height:clamp(140px,21vh,230px);display:block;cursor:pointer;touch-action:none}
+#mmout{margin-top:5px;font-size:12px;line-height:1.5}#mmv .mh,#mmv .nt,#mmv .u{color:var(--dim)}#mmv .mh b{color:var(--ink)}
+#mmv .mv2{display:flex;flex-wrap:wrap;gap:0 10px}#mmv .mv2 b{font-variant-numeric:tabular-nums}#mmv .ob{color:var(--warn)}
+#mmhow summary{cursor:pointer;color:var(--dim)}#mmhowb{color:var(--dim);margin-top:2px}
+#beat{flex:none;padding:6px 12px 6px;border-bottom:1px solid var(--line)}
+#ecg{width:100%;height:60px;display:block;cursor:pointer;touch-action:none}
+#bctl{display:flex;align-items:center;gap:4px;margin-top:4px;flex-wrap:wrap}#bctl button{padding:2px 8px;min-width:34px;font-variant-numeric:tabular-nums}#bctl .sep{width:6px}#bspc{display:none}
+#bph{margin-left:auto;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+#disp{flex:none;padding:6px 12px 7px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto 1fr 44px auto 1fr 40px;align-items:center;gap:2px 8px;font-size:12px}
+#disp .lab{color:var(--dim)}#disp output{font-variant-numeric:tabular-nums;text-align:right}#disp .row{grid-column:1/7;gap:4px 14px}
+#lg{gap:1px 7px!important;font-size:10.5px;white-space:nowrap}#lg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:3px}
+#ctl{padding:8px 12px;overflow:auto;flex:1;min-height:0}
+#ctl h2{display:flex;gap:8px;align-items:baseline}#mdesc{font-weight:400;letter-spacing:0;color:var(--ink);font-size:11.5px;min-width:0}
+.mv{display:grid;grid-template-columns:100px 1fr 56px;align-items:center;gap:0 8px;margin:3px 0}
+.mv button{padding:3px 6px;text-align:left}.mv output{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.mv .sub{grid-column:2/4;font-size:11px;color:var(--dim);margin-top:-3px;line-height:1.3}
+.mv.two{grid-template-columns:100px 1fr 56px 1fr 56px;grid-template-areas:"b sx osx sz osz" ". s1 s1 s2 s2"}
+.mv.two>button{grid-area:b}#sx{grid-area:sx}#osx{grid-area:osx}#sz{grid-area:sz}#osz{grid-area:osz}.mv.two .s1{grid-area:s1}.mv.two .s2{grid-area:s2}
+#mk{font-size:12px;color:var(--dim);line-height:1.5;margin-top:6px}
+#mtabs{display:none}
+
+/* 基礎概念 */
+#basics{flex:1;min-height:0;overflow:auto;padding:18px max(16px,env(safe-area-inset-right,0px)) 28px max(16px,env(safe-area-inset-left,0px))}
+#bwrap{max-width:980px;margin:0 auto;display:grid;grid-template-columns:200px minmax(0,1fr);gap:22px}
+#bnav{display:flex;flex-direction:column;gap:6px;position:sticky;top:0;align-self:start}
+#bnav button{text-align:left}
+#bart h2{font-size:19px;color:var(--ink);letter-spacing:0;margin:0 0 8px;text-wrap:balance}
+#bart h3{font-size:14px;margin:16px 0 4px}
+#bart p,#bart li{max-width:66ch}#bart ul{padding-left:20px;margin:6px 0}
+#bart .set{color:var(--warn)}
+#bart figure{margin:12px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);max-width:560px}
+#bart figure svg{display:block;width:100%;height:auto;color:var(--ink)}
+#bart figcaption{font-size:12px;color:var(--dim);margin-top:6px}
+#bart .demo{display:inline-flex;margin:4px 6px 4px 0;color:var(--acc);border-color:var(--acc);background:var(--acc-bg);text-align:left}
+#bart details{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:10px 0;background:var(--panel);max-width:66ch}
+#bart summary{cursor:pointer;font-weight:600}
+#bpn{display:flex;justify-content:space-between;gap:8px;margin-top:22px;max-width:66ch}
+
+/* 對話框 */
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0;width:min(680px,92vw);max-height:86vh}
+dialog::backdrop{background:var(--back)}
+dialog[open]{display:flex;flex-direction:column}
+.dhead{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex:none}
+.dhead h2{font-size:15px;color:var(--ink);margin:0;flex:1;letter-spacing:0}
+.dbody{padding:12px 14px 16px;overflow:auto;min-height:0}
+.dbody h3{font-size:12px;color:var(--dim);margin:14px 0 6px;letter-spacing:.04em}.dbody h3:first-child{margin-top:0}
+.dbody ul{padding-left:20px;margin:6px 0}.dbody li{margin:3px 0}
+.dbody table{border-collapse:collapse;width:100%}.dbody td{padding:4px 8px 4px 0;border-bottom:1px solid var(--line);vertical-align:top}.dbody td:first-child{white-space:nowrap;width:1%}
+#fq{flex:none;margin:10px 14px 0;padding:8px 10px;font:inherit;color:var(--ink);background:var(--btn);border:1px solid var(--line);border-radius:8px}
+.frow{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.frow .ft{flex:1;min-width:0}.frow p{margin:0;font-size:12px;color:var(--dim)}.frow .fv{font-size:11px;color:var(--warn);margin-left:8px}.frow kbd{margin-left:6px}
+.frow button{flex:none;color:var(--acc);border-color:var(--acc)}
+#fbody details{margin-top:8px}#fbody summary{cursor:pointer;font-size:12px;color:var(--dim);font-weight:600;letter-spacing:.04em;padding:4px 0}
+.none{font-size:12px;color:var(--dim)}
+
+/* 手機 */
+@media (max-width:860px){
+  #top{height:52px;gap:4px;overflow:hidden;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}#top h1{font-size:12px;white-space:normal;width:5.2em;flex:none;line-height:1.25}#top .syn,#top kbd,#top .ver,#top .by,#tabs .lg{display:none}#tabs{margin-left:0}#tabs button{padding:4px 7px}
+  #top .sp{min-width:0}#top button,#top .ic{min-height:44px;min-width:44px}
+  @media (max-width:359px){#top h1{display:none}#stbar{gap:4px}#stbar button{min-width:44px;padding:0 5px}#stbar .lg{display:none}}   /* V2.2：寬度 320 放不下標題＋四顆 44px 鈕，標題先收（分頁鈕和功能鈕都還在） */
+  #main{display:flex;flex-direction:column}
+  #right,#right>.pbody{display:contents}
+  .pfold,.pstrip{display:none!important}
+  #usbox{order:1;aspect-ratio:auto;height:min(285px,35vh)}
+  #beat{order:1;padding:4px max(8px,env(safe-area-inset-right,0px)) 4px max(8px,env(safe-area-inset-left,0px))}#ecg{height:44px}#bctl{flex-wrap:wrap}#bctl button{min-height:44px;min-width:44px;flex:none}#bctl [data-spd],#bctl .sep{display:none}#bspc{display:inline-block}#bph{flex:1 1 100%;font-size:12px}
+  #main.mmon #usbox{height:min(210px,26vh)}#main.mmon #stage{min-height:84px}#main.mmon #ctl{min-height:96px}#mm{height:120px}#mmbar{flex-wrap:nowrap;margin-bottom:3px}#mmbar button{min-height:44px;flex:1 1 0;padding:3px 4px}#mmbar label{display:none}#mmhow summary{min-height:32px;display:flex;align-items:center}
+  #stage{order:2;flex:1 1 0;min-height:min(196px,32vh)}
+  #left,#disp,#ctl{order:3;display:none;flex:0 1 auto;max-height:46vh;min-height:96px;overflow:auto;border:0;border-top:1px solid var(--line);background:var(--panel)}
+  #left .pbody{height:auto;overflow:visible}
+  #main[data-mtab="ctl"] #ctl{display:block}#main[data-mtab="left"] #left{display:block}#main[data-mtab="disp"] #disp{display:grid}
+  #mtabs{order:4;display:flex;flex:none;gap:6px;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border-top:1px solid var(--line);background:var(--panel)}
+  #mtabs button{flex:1;min-height:44px;padding:4px}
+  #stbar button,#rst button,#bnames,#bmm,[data-win],#views [data-view],[data-mode],#home,.frow button,#bnav button,#bpn button,.demo,[data-close]{min-height:44px}
+  #rst button{min-width:44px}#bnames{left:8px}#bmm{left:82px}#bdop{left:172px}#bdop button{min-height:44px;padding:3px 9px}#bdop kbd{display:none}
+  #dpbar{flex-wrap:nowrap;overflow-x:auto;margin-bottom:3px}#dpbar button{min-height:44px;flex:0 0 auto;white-space:nowrap}#dphow summary{min-height:32px;display:flex;align-items:center}
+  #hud{display:none}#toast{bottom:10px}
+  label.ck{min-height:44px}input[type=range]{height:44px}#fq{min-height:44px}
+  .mv{grid-template-columns:104px 1fr 52px}
+  .mv.two{grid-template-columns:104px 1fr 52px;grid-template-areas:"b sx osx" ". s1 s1" ". sz osz" ". s2 s2"}
+  #disp{grid-template-columns:auto 1fr 44px;gap:6px 8px}#disp .row{grid-column:1/4}#lg{white-space:normal}
+  #bwrap{grid-template-columns:minmax(0,1fr);gap:12px}
+  #bnav{position:static;flex-direction:row;overflow-x:auto;scrollbar-width:none}#bnav button{flex:none}
+  dialog{width:100vw;max-width:none;height:100dvh;max-height:none;border-radius:0;border:0;margin:0}
+}
+</style>
+</head>
+<body>
+<div id="app" data-tab="sim">
+  <header id="top">
+    <h1>心臟超音波探頭模擬器</h1><span class="tag ver">V2.6.1</span><span class="tag syn">合成影像・示意，非真實超音波</span>
+    <nav id="tabs" role="tablist" aria-label="分頁"><button role="tab" data-tab="basics"><span class="lg">基礎</span>概念</button><button role="tab" data-tab="sim" class="on">模擬<span class="lg">器</span></button></nav>
+    <span class="sp"></span>
+    <button id="bfeat" title="功能目錄（⌘K／Ctrl+K）">功能 <kbd>⌘K</kbd></button>
+    <button id="bhelp" class="ic" title="操作說明（?）" aria-label="操作說明">?</button>
+    <button id="binfo" class="ic" title="來源與本頁設定" aria-label="來源與本頁設定">i</button>
+    <button id="btheme" class="ic" title="切換深淺色" aria-label="切換深淺色">☾</button>
+    <span class="by">作者 INMU_KING_2026</span>
+  </header>
+
+  <main id="main" data-mtab="ctl">
+    <aside id="left" class="pane">
+      <button class="pfold" data-fold="left" title="收合左欄（[）" aria-label="收合左欄" aria-expanded="true">‹</button>
+      <div class="pbody">
+        <h2>聲窗（起點）</h2>
+        <div class="col"><button data-win="plax">胸骨旁・長軸</button><button data-win="a4c">心尖・四腔</button><button data-win="sc">劍突下・四腔</button><button data-win="ssn">胸骨上窩・主動脈弓</button><button data-win="tee">經食道・食道中段</button></div>
+        <div id="info"></div>
+        <h2>標準切面（ASE 2019、Reeves 2013）</h2>
+        <div id="views"></div>
+        <div id="vcard" aria-live="polite"></div>
+        <h2>3D 顯示</h2>
+        <div class="col" id="vis">
+          <label class="ck"><input type="checkbox" data-v="skin">胸壁皮膚</label>
+          <label class="ck"><input type="checkbox" data-v="bone">胸骨與肋骨</label>
+          <label class="ck"><input type="checkbox" data-v="cart">肋軟骨</label>
+          <label class="ck"><input type="checkbox" data-v="lungs">肺</label>
+          <label class="ck"><input type="checkbox" data-v="vessels">大血管</label>
+          <label class="ck"><input type="checkbox" data-v="liver">肝</label>
+          <label class="ck"><input type="checkbox" data-v="cut">沿掃描面切開心臟</label>
+          <label class="ck"><input type="checkbox" data-v="fan">掃描面貼上超音波畫面</label>
+        </div>
+        <p class="note">本頁設定：起點由程式在模型上算出；心臟擺位（模擬左側臥）、前胸壁厚度、肺的讓位、左側胸壁的皮膚（左手舉起）都不是文獻值，深度只代表這個模型。主動脈瓣與心包是自建示意，只在超音波畫面上有。細節見右上 <b>i</b>。</p>
+      </div>
+      <button class="pstrip" data-unfold="left" aria-label="展開左欄">聲窗・3D 顯示</button>
+    </aside>
+
+    <section id="stage" aria-label="3D 模型">
+      <canvas id="c3d"></canvas>
+      <div id="stbar">
+        <button data-sv="bones" title="顯示或拿掉胸骨、肋骨、肋軟骨">骨架</button>
+        <button data-sv="cut" title="沿掃描面切開心臟">切開</button>
+        <button data-sv="skin" title="顯示或拿掉胸壁皮膚">皮膚</button>
+        <button data-sv="face" title="把鏡頭轉到正對扇形（垂直掃描面）">正對<span class="lg">扇形</span></button>
+      </div>
+      <div id="rst">
+        <button id="brst" title="重設這個畫面（R）：鏡頭、探頭、深度與增益" aria-label="重設這個畫面">↺</button><button id="brm" popovertarget="poprst" title="更多重設" aria-label="更多重設">▾</button>
+      </div>
+      <div id="poprst" popover>
+        <button id="ball">全部重設</button>
+        <p>聲窗、探頭、3D 顯示開關、畫面設定、構造名稱都回預設；深淺色與欄位收合不動。按完 8 秒內可以復原。</p>
+      </div>
+      <div id="hud"><span id="hudp">拖探頭＝<b id="hudm">Slide</b>；拖空白處＝轉視角</span><span id="hudt" hidden>經食道探頭用滑桿或方向鍵移動；拖曳＝轉視角</span>；滾輪或捏合＝縮放</div>
+      <div id="toast" hidden role="status"></div>
+      <div id="load"><div><div id="loadmsg">載入中…</div><button id="bretry" hidden style="margin-top:10px">重試</button></div></div>
+    </section>
+
+    <aside id="right" class="pane">
+      <button class="pfold" data-fold="right" title="收合右欄（]）" aria-label="收合右欄" aria-expanded="true">›</button>
+      <div class="pbody">
+        <div id="usbox"><canvas id="cus"></canvas><canvas id="cov"></canvas><button id="bnames" title="在畫面上標構造名稱（N）">名稱 <kbd>N</kbd></button><button id="bmm" title="M-mode：游標線與掃描圖（M）" aria-pressed="false">M-mode <kbd>M</kbd></button><div id="bdop"><button id="bdc" title="彩色 Doppler：疊在超音波畫面上（C）" aria-pressed="false">彩色 <kbd>C</kbd></button><button id="bdp" title="PW 脈衝波 Doppler：頻譜圖（P）" aria-pressed="false">PW <kbd>P</kbd></button><button id="bdw" title="CW 連續波 Doppler：頻譜圖（W）" aria-pressed="false">CW <kbd>W</kbd></button></div></div>
+        <div id="beat">
+          <div id="mmbar" hidden><button data-mmp="ao" title="胸骨旁長軸：游標線過主動脈根部與左心房">Ao／LA</button><button data-mmp="mv" title="胸骨旁長軸：游標線過二尖瓣瓣尖">二尖瓣</button><button data-mmp="lv" title="胸骨旁長軸：游標線過左心室（二尖瓣瓣尖正下方）">左心室</button><button data-mmp="tapse" title="心尖四腔：游標線過外側三尖瓣環">TAPSE</button><label>游標線 <input id="mang" type="range" min="-44" max="44" step="0.5" value="0" aria-label="M-mode 游標線角度"><output id="omang">0°</output></label></div>
+          <div id="dpbar" hidden><button data-dpp="mv" title="心尖四腔：PW 取樣容積放二尖瓣葉尖">二尖瓣 PW</button><button data-dpp="lvot" title="心尖五腔：PW 取樣容積放左心室流出道">LVOT PW</button><button data-dpp="av" title="心尖五腔：CW 游標線過主動脈瓣">主動脈瓣 CW</button><button data-dpp="tr" title="右心室為主的四腔：CW 游標線過三尖瓣逆流（示意，本頁設定）">三尖瓣逆流 CW</button><button data-dpp="rvot" title="胸骨旁短軸大血管層：PW 取樣容積放肺動脈幹內（瓣的遠端，本頁設定）">肺動脈 PW</button><span class="sep"></span><button id="dpbase" title="頻譜基線：下移／置中／上移">基線 置中</button><button id="dpcn" title="彩色速度刻度：±40／±60／±80 cm/s">色階 ±60</button><button id="dpbox" title="色框大小：小／中／大">色框 中</button></div>
+          <canvas id="mm" hidden aria-label="M-mode 掃描圖與示意心電圖（兩拍）：點或拖曳跳到該時間"></canvas>
+          <canvas id="ecg" aria-label="示意心電圖：點或拖曳跳到該時間"></canvas>
+          <div id="bctl"><button id="bED" title="跳到舒張末期（QRS 起點）">ED</button><button id="bprev" title="前一格（,）" aria-label="前一格（,）">◀|</button><button id="bplay" title="播放／暫停（空白鍵）">❚❚</button><button id="bnext" title="後一格（.）" aria-label="後一格（.）">|▶</button><button id="bES" title="跳到收縮末期">ES</button><span class="sep"></span><button id="bspc" title="切換速度 1×／½×／¼×" aria-label="切換速度">1×</button><button data-spd="1" title="正常速度">1×</button><button data-spd="0.5" title="慢放一半">½×</button><button data-spd="0.25" title="慢放四分之一">¼×</button><span id="bph"></span></div>
+          <div id="dpout" hidden><div id="dpv"></div><details id="dphow"><summary>量法（ASE 2019）與本頁設定</summary><div id="dphowb"></div></details></div>
+          <div id="mmout" hidden><div id="mmv"></div><details id="mmhow"><summary>量法（ASE 2019）與本頁設定</summary><div id="mmhowb"></div></details></div>
+        </div>
+        <div id="disp">
+          <span class="lab">深度</span><input type="range" id="depth" min="8" max="24" step="1" value="16" aria-label="深度"><output id="odepth"></output>
+          <span class="lab">增益</span><input type="range" id="gain" min="0.5" max="2.5" step="0.05" value="1.25" aria-label="增益"><output id="ogain"></output>
+          <div class="row"><label class="ck"><input type="checkbox" id="bsh">肋骨聲影</label><label class="ck"><input type="checkbox" id="lsh">肺遮蔽</label><label class="ck"><input type="checkbox" id="tint">構造上色</label></div>
+          <div id="lg" class="row" hidden><span><i style="background:#f29a1f"></i>左心室</span><span><i style="background:#e673cc"></i>左心房</span><span><i style="background:#26bfb3"></i>右心室</span><span><i style="background:#8cd94d"></i>右心房</span><span><i style="background:#f2e64d"></i>瓣膜</span><span><i style="background:#b37340"></i>乳頭肌</span><span><i style="background:#f23333"></i>主動脈</span><span><i style="background:#4073f2"></i>肺動脈</span><span><i style="background:#738ccc"></i>靜脈</span><span><i style="background:#d9d999"></i>心包</span></div>
+        </div>
+        <div id="ctl">
+          <h2><span>探頭動作</span><span id="mdesc"></span></h2>
+          <div class="mv two"><button data-mode="slide">Slide 滑動</button><input type="range" id="sx" min="-60" max="60" step="1" value="0" aria-label="Slide 往病人左右"><output id="osx"></output><input type="range" id="sz" min="-60" max="60" step="1" value="0" aria-label="Slide 往頭腳"><output id="osz"></output><span class="sub s1">＋＝往病人左（沿皮膚弧長）</span><span class="sub s2">＋＝往頭側（沿皮膚弧長）</span></div>
+          <div class="mv"><button data-mode="rot">Rotate 旋轉</button><input type="range" id="rot" min="-180" max="180" step="1" value="0" aria-label="Rotate"><output id="orot"></output><span class="sub" id="srot">＋＝順時針（從探頭尾端往病人看）</span></div>
+          <div class="mv"><button data-mode="tilt">Tilt 傾斜</button><input type="range" id="tilt" min="-60" max="60" step="1" value="0" aria-label="Tilt"><output id="otilt"></output><span class="sub" id="stilt"></span></div>
+          <div class="mv"><button data-mode="rock">Rock 搖擺</button><input type="range" id="rock" min="-45" max="45" step="1" value="0" aria-label="Rock"><output id="orock"></output><span class="sub" id="srock">＋＝波束朝 marker 側；切面不變</span></div>
+          <div class="row" style="margin-top:6px"><button id="home">探頭回起點</button></div>
+          <div id="mk"></div>
+        </div>
+      </div>
+      <button class="pstrip" data-unfold="right" aria-label="展開右欄">超音波畫面・探頭動作</button>
+    </aside>
+
+    <nav id="mtabs" aria-label="控制面板"><button data-mtab="ctl">探頭動作</button><button data-mtab="left">聲窗・3D</button><button data-mtab="disp">畫面</button></nav>
+  </main>
+
+  <section id="basics" hidden>
+    <div id="bwrap"><nav id="bnav" aria-label="基礎概念章節"></nav><article id="bart"></article></div>
+  </section>
+</div>
+
+<dialog id="dfeat" closedby="any" aria-labelledby="hfeat">
+  <div class="dhead"><h2 id="hfeat">功能目錄</h2><button data-close>關閉</button></div>
+  <input id="fq" type="search" placeholder="搜尋功能或構造（例：重設、tilt、主動脈、v1.0）" aria-label="搜尋功能或構造" autocomplete="off">
+  <div class="dbody" id="fbody"></div>
+</dialog>
+
+<dialog id="dhelp" closedby="any" aria-labelledby="hhelp">
+  <div class="dhead"><h2 id="hhelp">操作說明</h2><button data-close>關閉</button></div>
+  <div class="dbody">
+    <p style="margin-top:0"><button id="hfeatbtn">打開功能目錄</button>　全部功能和它們在哪裡（<kbd>⌘K</kbd>／<kbd>Ctrl+K</kbd>）</p>
+    <h3>滑鼠與觸控（3D 畫面）</h3>
+    <ul>
+      <li>拖探頭：做目前選的動作（Slide、Rotate、Tilt、Rock 其中一個）。經食道時探頭在食道裡，不能拖，用滑桿或方向鍵。</li>
+      <li>拖空白處：轉視角。右鍵拖曳或雙指拖曳：平移。</li>
+      <li>滾輪、觸控板捏合、雙指捏合：縮放。</li>
+      <li>右上 ↺：重設這個畫面（鏡頭、探頭、深度與增益；開關不動）。旁邊 ▾：全部重設，可復原。</li>
+      <li>3D 上方「正對扇形」：鏡頭轉到垂直掃描平面、正對扇形；扇形被肋骨擋住時，按旁邊的「骨架」拿掉骨架；要回原本的視角按 ↺。</li>
+      <li>左欄五顆聲窗鈕（胸骨旁、心尖、劍突下、胸骨上窩、經食道）：探頭回到那個聲窗的起點，四個動作歸零，深度換成該聲窗的預設（16、16、20、12、15 cm）。</li>
+      <li>按左欄的標準切面：探頭從目前的位置走過去（約 0.5–1.5 秒）。途中按一下、滾輪或按任何鍵就停在半路。系統設「減少動態效果」時直接到位。</li>
+    </ul>
+    <h3>M-mode</h3>
+    <ul>
+      <li>超音波畫面上的「M-mode」鈕或 <kbd>M</kbd>：打開／關閉。打開後心電圖條換成「掃描圖＋心電圖」，量測值列在圖下。</li>
+      <li>在超音波畫面上按住拖曳：轉游標線（從探頭出發，只能改角度）。桌面另有「游標線」滑桿，可用方向鍵微調。</li>
+      <li>預設位置鈕（Ao／LA、二尖瓣、左心室、TAPSE）：先回到該用的標準切面，再把游標線對過去。</li>
+      <li>在掃描圖上點或拖：跳到那個時間；播放、暫停、逐格和心電圖條共用。</li>
+    </ul>
+    <h3>Doppler</h3>
+    <ul>
+      <li>超音波畫面上的「彩色」<kbd>C</kbd>、「PW」<kbd>P</kbd>、「CW」<kbd>W</kbd> 三顆鈕：彩色疊在超音波畫面上（紅色朝向探頭、藍色遠離探頭），可以和 M-mode 或頻譜同時開；PW、CW 的頻譜圖畫在 M-mode 那一格，和 M-mode 互斥。</li>
+      <li>在超音波畫面上按住拖曳：移動取樣點。PW 的取樣容積、CW 游標線經過的點、色框的中心是同一個點。M-mode 開著時，拖曳是轉 M-mode 的游標線。</li>
+      <li>預設位置鈕（二尖瓣 PW、LVOT PW、主動脈瓣 CW、三尖瓣逆流 CW、肺動脈 PW）：先回到該用的標準切面，再把取樣點放過去。</li>
+      <li>「基線」「色階」「色框」各有三段，按一下換一段。讀數在頻譜圖下方；波束和血流夾角超過 20°、或 PW 混疊時會提示。</li>
+      <li>流場與頻譜是示意，不是臨床量測；不列正常值。</li>
+    </ul>
+    <h3>經食道</h3>
+    <ul>
+      <li>左欄「經食道・食道中段」：探頭放進食道，停在左心房正後方。3D 上骨架變半透明，看得到食道（示意管）、探頭和扇形。</li>
+      <li>四顆動作鈕換成：進退・轉探頭（推進、後退；整支向左轉、向右轉）、晶片角度（0–180°）、前屈・後屈、側屈。</li>
+      <li>探頭動作區下方那一行：探頭在食道上段、食道中段或胃內，距門齒約幾公分（本頁設定），畫面右邊是病人的哪一側。</li>
+      <li>左欄「經食道（Reeves 2013）」的 11 顆切面鈕：探頭走過去，深度一起換。</li>
+      <li>M-mode、Doppler 的預設位置鈕都是經胸的位置，按了會回到經胸切面。</li>
+    </ul>
+    <h3>鍵盤</h3>
+    <table>
+      <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>選動作：Slide、Rotate、Tilt、Rock（經食道：進退・轉探頭、晶片角度、前屈・後屈、側屈）</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>微調目前的動作，每次 1（mm 或度）；按住 <kbd>Shift</kbd> 每次 5。Slide：→ 往病人左、↑ 往頭側；Rotate、Rock 用左右；Tilt 用上下。經食道：↓ 推進、↑ 後退、← 向左轉、→ 向右轉；晶片角度、側屈用左右；前屈・後屈用上下（↑ 前屈）</td></tr>
+      <tr><td><kbd>空白鍵</kbd></td><td>心臟跳動 播放／暫停</td></tr>
+      <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>暫停並往前／往後一格</td></tr>
+      <tr><td><kbd>N</kbd></td><td>超音波畫面上的構造名稱 開／關</td></tr>
+      <tr><td><kbd>M</kbd></td><td>M-mode 開／關</td></tr>
+      <tr><td><kbd>C</kbd></td><td>彩色 Doppler 開／關</td></tr>
+      <tr><td><kbd>P</kbd></td><td>PW 頻譜 開／關</td></tr>
+      <tr><td><kbd>W</kbd></td><td>CW 頻譜 開／關</td></tr>
+      <tr><td><kbd>R</kbd></td><td>重設這個畫面</td></tr>
+      <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>收合／展開左欄、右欄（桌面）</td></tr>
+      <tr><td><kbd>⌘K</kbd>／<kbd>Ctrl+K</kbd></td><td>功能目錄</td></tr>
+      <tr><td><kbd>/</kbd></td><td>功能目錄並直接搜尋</td></tr>
+      <tr><td><kbd>?</kbd></td><td>這個說明</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>關閉對話框或選單</td></tr>
+    </table>
+    <p class="note">游標在文字輸入框時快捷鍵不作用；游標在滑桿上時，方向鍵只調那一支滑桿。</p>
+  </div>
+</dialog>
+
+<dialog id="dinfo" closedby="any" aria-labelledby="hinfo">
+  <div class="dhead"><h2 id="hinfo">來源與本頁設定</h2><button data-close>關閉</button></div>
+  <div class="dbody">
+    <p class="note">心臟超音波探頭模擬器 V2.6.1・作者 INMU_KING_2026</p>
+    <h3>來源</h3>
+    <ul>
+      <li>探頭動作、聲窗、marker 與畫面方位的定義：Mitchell C, Rahko PS, Blauwet LA, et al. Guidelines for Performing a Comprehensive Transthoracic Echocardiographic Examination in Adults: Recommendations from the American Society of Echocardiography. <i>J Am Soc Echocardiogr</i> 2019;32:1–64. <a href="https://doi.org/10.1016/j.echo.2018.06.004" target="_blank" rel="noopener">doi:10.1016/j.echo.2018.06.004</a>・<a href="https://asecho.org/guideline/guidelines-for-performing-a-comprehensive-transthoracic-echocardiographic-examination-in-adults" target="_blank" rel="noopener">ASE 指引頁</a>（頁內說明是中文改寫，不是原文）</li>
+      <li>M-mode 的量法與量測時相（左心室線性量測、主動脈根部、左心房前後徑、TAPSE、游標線要垂直）：同一篇指引。指引沒有列正常值，本頁也不列。</li>
+      <li>Doppler 的原則與量法（入射角、基線與混疊、彩色的紅藍與速度刻度、二尖瓣流入、左心室流出道、主動脈瓣、三尖瓣逆流、右心室流出道）：同一篇 ASE 2019 指引。</li>
+      <li>經食道 11 個切面的晶片角度、做法與該看到的構造：Reeves ST, Finley AC, Skubas NJ, et al. Basic Perioperative Transesophageal Echocardiography Examination: A Consensus Statement of the American Society of Echocardiography and the Society of Cardiovascular Anesthesiologists. J Am Soc Echocardiogr 2013;26:443–456.</li>
+      <li>解剖模型：BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International。本頁對模型做了下面列的改動。</li>
+      <li>程式庫：three.js r128（MIT）。</li>
+    </ul>
+    <h3>參考（本頁沒有引用它的內容）</h3>
+    <ul>
+      <li>台灣的經胸心臟超音波專家共識（英文發表）：Chen M, Lee WH, Lu CH, et al. 2025 Expert Consensus Recommendations for the Diagnostic Requirements in Routine Practices of Transthoracic Echocardiography. <i>Acta Cardiol Sin</i> 2025;41(1):1–49. <a href="https://pubmed.ncbi.nlm.nih.gov/39776929/" target="_blank" rel="noopener">PubMed 39776929</a></li>
+    </ul>
+    <h3>本頁設定（不是文獻值）</h3>
+    <ul>
+      <li>超音波畫面是用解剖模型合成的示意，不是真實超音波。</li>
+      <li>心臟跳動：心跳固定 60 bpm；各時相的時間點、示意心電圖的波形、心腔收縮的幅度都是本頁設定的示意，不是量測值。心肌收縮時內膜收得多、外膜收得少（心肌體積大致不變），二尖瓣環往心尖下移 12 mm。二尖瓣、三尖瓣：模型的瓣膜資料太粗、看不出開合，改用程序化的示意瓣葉（本頁設定）：前後兩片從瓣環伸向瓣口，張開時與瓣環平面約成 100°，關閉時在瓣口中心對合；超音波和 3D 都用這組瓣葉。肺動脈瓣是瓣葉繞瓣環旋轉的示意。打勾（該看到的構造）以舒張末期那一格判斷。超音波和 3D 用同一套變形，暫停時停在同一格。</li>
+      <li>M-mode：掃描圖是沿游標線取模型的構造、隨心臟跳動合成的示意，不是真實超音波；固定顯示兩拍。量測值由程式自動量，是本模型的幾何量，不是臨床量測。舒張末期取 QRS 起點，收縮末期取心電圖條上標的收縮末期那一格。用模型的構造邊界近似 leading edge。FS＝(LVIDd−LVIDs)/LVIDd；EF 用 Teichholz 公式（容積＝7D³/(2.4+D)，D 以 cm 計）。「偏離垂直」是游標線和左心室長軸（主動脈根部層是主動脈長軸）垂直方向的夾角，「偏大」＝1/cos(夾角)−1。TAPSE 量的是游標線上右心室腔和房室交界的邊界移動的距離（這個模型的心尖四腔掃描面在三尖瓣環旁約 5 mm，沒有切到瓣環本身）。二尖瓣層的 E、A 和掃描圖右邊的分層名稱是示意。預設位置：主動脈瓣中心往主動脈側 6 mm、左心室長軸上離二尖瓣環 17 mm（二尖瓣）與 36 mm（左心室）；TAPSE 取最外側、看得到房室交界又不被肋骨擋住的角度。主動脈根部／左心房這個預設位置的游標線在這個模型偏離垂直約 25°、量到的值偏大約 10%（V2.3 胸骨旁起點移近胸骨之後），畫面上會提示。</li>
+      <li>Doppler（V2.5）：流場是示意，方向、速度、時間曲線都是本頁設定，不是臨床量測，不列正常值，也不算壓差。彩色的紅色是朝向探頭、藍色是遠離探頭，不代表動脈、靜脈。Nyquist 上限用 2.5 MHz、聲速 1540 m/s、PRF＝c/2d 算；PW 取樣容積沿波束 4 mm、側向 3 mm；頻譜的亮度與寬度是示意；θ 與 cos θ 是模擬器才看得到的。模型放一道輕微的三尖瓣逆流當示意，逆流口偏心 6 mm；三尖瓣逆流的預設切面用右心室為主的四腔（這個模型的心尖四腔掃描面切不到三尖瓣口）；右心室流出道的預設取樣點放在肺動脈幹內、瓣的遠端（這個模型的胸骨旁切面對肺動脈瓣口幾乎垂直）。3D 的扇形上沒有彩色。</li>
+      <li>半月瓣的閉合線（V2.2）：主動脈瓣、肺動脈瓣關閉時，在瓣環往下游半個瓣口半徑的範圍內畫三條對合線，各隔 120°；主動脈瓣其中一條朝二尖瓣，肺動脈瓣其中一條朝主動脈瓣；瓣膜打開時從中心往管壁退。是程序化的示意，三個瓣葉的大小、形狀、瓣竇和冠狀動脈開口都沒有做；只出現在超音波畫面和 M-mode 掃描圖，3D 上沒有。</li>
+      <li>斑點與亮度（V2.2）：各構造的亮度（心包最亮，瓣膜次之，心肌中等，血液最暗）、交界加亮、越深斑點側向越寬，都是本頁設定的示意，不是聲學模擬。</li>
+      <li>按切面時探頭「走過去」（V2.2）：路徑是四個動作的數值直接內插，換聲窗時先到新聲窗的起點；不代表實際掃描時手的順序。</li>
+      <li>主動脈瓣與心包：模型沒有，自建示意。主動脈瓣是主動脈管腔接左心室處的一層閉合薄膜，開合是薄膜繞瓣環轉開的示意（閉合線見上一條）；心包是心臟表面外 1.5–2.5 mm 的一層殼，大血管附近不畫。兩者只出現在超音波畫面，3D 上沒有。</li>
+      <li>心臟往左前胸壁擺（模擬左側臥）、前胸壁改薄、肺讓開心臟：數值都不是文獻值，畫面上的深度只代表這個模型。</li>
+      <li>心臟切跡（V2.3）：模型的左肺前緣蓋住胸骨旁第 3 肋間後面的心臟。本頁在中線到病人左 70 mm、上下 66 mm 的範圍，把心臟正前方的肺拿掉（超音波的肺遮蔽和 3D 的肺都照這個算），胸骨旁起點落在胸骨左緣外 15 mm；骨頭與肋軟骨沒有動。</li>
+      <li>左側胸壁的皮膚（V2.3）：模型的左手臂垂在身側、和軀幹連在一起。本頁另外算一張左側胸壁的皮膚給心尖聲窗用：只取貼近胸廓的皮膚，手臂和軀幹連在一起的地方用兩旁的皮膚線性補上，心尖起點往頭側的那一半再做平滑；3D 的皮膚不畫垂下的左手臂，等於左手舉起。補上和平滑過的皮膚不是掃描資料。</li>
+      <li>四個聲窗的起點由程式在模型上算出；肋間照上面的指引（胸骨旁第 3–4 肋間、心尖第 5 肋間）。劍突下在上腹部中線、劍突下方，起點就是四腔切面；胸骨上窩在胸骨柄上方的凹陷，起點就是主動脈弓長軸，掃描面取通過探頭、離升主動脈與降主動脈中心線最近的平面。指引寫這兩個聲窗病人仰臥（胸骨上窩另墊高肩膀、頭後仰），這個模型的心臟固定在左側臥的位置，沒有另外擺。</li>
+      <li>胸骨上窩的探頭往後壓入 20 mm（V2.4）：不壓的話半個扇形被胸骨柄擋住。壓入的量是本頁設定；Slide 每個方向最多 20 mm。</li>
+      <li>冠狀竇（V2.4）：模型沒有，本頁在左側房室溝後面刻一條管子當示意，開口接右心房；粗細與走向不是掃描資料，只出現在超音波畫面，3D 上沒有。</li>
+      <li>肝、下腔靜脈、主動脈弓（V2.4）：體積資料往上延伸到主動脈弓與三條分支、往下延伸到肝與下腔靜脈、腹主動脈。氣管當作含氣（後面變暗）；鎖骨當作骨頭。構造上色時，腹部那一段的下腔靜脈灰藍、降主動脈紅，用位置分界判斷，交界附近可能分錯。</li>
+      <li>V2.4 新切面的角度都是在這個模型上找的，不是文獻值。短軸・心尖層：往腳側 Tilt 會被肋骨擋，改成 Slide 往病人左 40 mm、往腳側 35 mm 再轉成短軸。短軸・大血管層與主動脈瓣層：這個模型上兩層只差 Rotate 5°（75° 與 80°，Tilt 都是 11°），不像實際掃描要明顯往頭側傾斜。</li>
+      <li>V2.4 做不到的地方：<br>・胸骨上窩：升主動脈遠端被胸骨柄擋住；三條分支只切得到頭臂動脈，左頸總動脈、左鎖骨下動脈離掃描面 11 mm 以上（指引的切面三條都看得到）。<br>・劍突下：模型沒有肝靜脈、沒有橫膈；下腔靜脈不隨呼吸變化；腹主動脈可能斷成兩段。骨頭與肺的遮蔽只算到離胸廓資料 144 mm 的範圍，20 cm 深度最遠的 5–6 cm 沒有算。打開肺遮蔽時，下腔靜脈長軸的遠場會有一塊方形的暗區。<br>・短軸・心尖層還留一小塊右心室。<br>・劍突下短軸、劍突下肝靜脈、胸骨上窩的其他切面沒有做。</li>
+      <li>經食道（V2.6）：模型沒有食道和胃。食道畫成示意管，路徑是在模型上沿脊椎前方、左心房後方定的，中段往病人右挪最多 13 mm、往前挪 3–8 mm（避開擺位後的降主動脈）。距門齒的公分數沿這條路徑算，路徑頂端定為 17 cm。探頭轉 0° 定為換能器面朝正前；前屈、後屈讓尖端沿弧線移動（等效長度 16 mm），側屈只改方向。經食道時 3D 的骨架畫成半透明。</li>
+      <li>經食道切面的位置與角度（V2.6）：都是在這個模型上找的。模型的心臟往左前擺，食道中段的切面要向左轉 15–78° 才對得到（四腔 65°、兩腔 78°）；降主動脈的兩個切面另加前屈 20°。升主動脈長軸、主動脈瓣短軸的晶片角度 Reeves 2013 沒有列，本頁用 110°、42°。經胃那一段不照實體解剖：路徑貼著左心室下壁底下走，換能器面漸漸轉成朝上；經胃乳頭肌中段短軸距門齒約 48 cm，比 Reeves 2013 寫的深；晶片角度用 15°、後屈 5°（Reeves 2013 寫 0°；這個模型在 0° 時遠場會切到肺動脈瓣）。</li>
+      <li>V2.6 做不到的地方：<br>・沒有胃、橫膈與食道壁，近場直接是軟組織的灰。<br>・左心耳、右心耳、主動脈瓣三個瓣尖各自的名稱，畫面上不另外標。<br>・上腔靜脈由程式依位置判斷，只在經食道標名。<br>・升主動脈短軸看不到肺動脈分叉與右肺動脈的完整長軸。<br>・M-mode、Doppler 沒有經食道的預設位置。</li>
+      <li>marker 那一側畫在畫面右邊。Rotate 的正值定為順時針（從探頭尾端往病人看）。</li>
+      <li>Slide 沿皮膚走，數字是皮膚上的弧長，每個方向最多 60 mm（胸骨上窩 20 mm）。胸骨旁沿前胸壁走，心尖沿左側胸壁走（往病人左 60 mm 約到腋中線），劍突下沿上腹部走（往頭側會壓到胸骨下端，出現肋骨提示）；胸骨旁與心尖，皮膚底下沒有胸廓的地方走不過去。</li>
+      <li>肋骨聲影、肺遮蔽：波束路徑上遇到骨頭或肺，後面變暗的簡化算法。</li>
+      <li>構造名稱：心室中隔、心房中隔、降主動脈、升主動脈、主動脈弓、頭臂動脈、下腔靜脈由程式依位置判斷；被聲影或肺擋住的不標；下腔靜脈以外的靜脈與血管壁不標。</li>
+    </ul>
+    <p class="note">說明文字與整理 © INMU_KING_2026</p>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="basics.js"></script>
+<script src="beat.js"></script>
+<script src="ui.js"></script>
+<script src="mmode.js"></script>
+<script src="doppler.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
